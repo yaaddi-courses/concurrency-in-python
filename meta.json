@@ -4,7 +4,7 @@
   "description": "Threading, multiprocessing, and asyncio — from the GIL to structured concurrency, start to finish.",
   "image": "cover.png",
   "file": "concurrency-in-python.zip",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "tags": [
     "python",
     "concurrency",
@@ -57,6 +57,11 @@
       "version": "1.1.6",
       "date": "2026-11-08",
       "notes": "Cards now use the glossary term cooperative multitasking, so it is tappable."
+    },
+    {
+      "version": "1.1.7",
+      "date": "2026-11-15",
+      "notes": "Haiku review fixes: corrected factual errors and cards that did not match what their lesson teaches."
     }
   ],
   "toc": [

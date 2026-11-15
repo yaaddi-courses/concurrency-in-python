@@ -3,7 +3,7 @@
 **Covers:** as_completed, add_done_callback, ALL_COMPLETED, FIRST_COMPLETED, FIRST_EXCEPTION, None
 
 ## Do not wait for the slowest {#overview}
-With `map()`, you get results in input order, so a slow first job holds back the others. Often you would rather handle each result the moment it is ready. The `concurrent.future objects` module has three tools for that, and a function to wait for groups of jobs.
+With `map()`, you get results in input order, so a slow first job holds back the others. Often you would rather handle each result the moment it is ready. The `concurrent.futures` module has three tools for that, and a function to wait for groups of jobs.
 
 ## as_completed {#as-completed}
 `as_completed(futures)` is a function that yields each future object as it finishes, in the order of completion and not of submission. You loop over it, and in each turn the next ready future object is available at once.
@@ -21,7 +21,7 @@ With `map()`, you get results in input order, so a slow first job holds back the
 `ALL_COMPLETED` is the default option of `wait()`: it returns only when every future object has finished.
 
 ## None {#none}
-`None` is Python's value for "nothing". Here it appears as the result of a job that returns nothing, such as a function without a `return`. `future object.result()` then gives `None`. The method `future object.exception()` also returns `None` when a job succeeded.
+`None` is Python's value for "nothing". Here it appears as the result of a job that returns nothing, such as a function without a `return`. `future.result()` then gives `None`. The method `future.exception()` also returns `None` when a job succeeded.
 
 ## A worked example {#example}
 Three jobs with different durations. The results are handled in the order of finishing.
