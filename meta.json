@@ -150,5 +150,6 @@
     "Signal Handling & Graceful Teardown",
     "Concurrency Selection Decision Tree",
     "Recap: Key Terms"
-  ]
+  ],
+  "yaaddiFile": "concurrency-in-python.yaaddi"
 }

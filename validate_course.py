@@ -406,6 +406,18 @@ def validate_meta_json(course_dir, report):
                 "run build_course_zip.py and commit the result before publishing"
             )
 
+    yaaddi_file = meta.get("yaaddiFile")
+    if yaaddi_file is not None:
+        if not isinstance(yaaddi_file, str) or not yaaddi_file.endswith(".yaaddi"):
+            report.error('meta.json "yaaddiFile" must end in .yaaddi')
+        else:
+            yaaddi_path = os.path.join(course_dir, yaaddi_file)
+            if not os.path.isfile(yaaddi_path):
+                report.error(
+                    f'meta.json "yaaddiFile" points to "{yaaddi_file}", which doesn\'t exist — '
+                    "run build_course_zip.py and commit the result before publishing"
+                )
+
     image = meta.get("image")
     if image:
         image_path = os.path.join(course_dir, image)
@@ -1126,6 +1138,28 @@ def validate_zip(course_dir, meta, report):
         report.error(f'"{meta["file"]}" is not a valid zip file')
 
 
+def validate_yaaddi_file(course_dir, meta, report):
+    if not meta or not meta.get("yaaddiFile"):
+        return
+    yaaddi_path = os.path.join(course_dir, meta["yaaddiFile"])
+    if not os.path.isfile(yaaddi_path):
+        return
+    with open(yaaddi_path, "rb") as f:
+        data = f.read()
+    if not data.startswith(b"YADI\x01\x01"):
+        report.error(f'"{meta["yaaddiFile"]}" is missing the YADI v1 course header')
+        return
+    import io
+    try:
+        with zipfile.ZipFile(io.BytesIO(data[6:])) as zf:
+            names = set(zf.namelist())
+            for req in ("units.csv", "cards.csv", "glossary.csv"):
+                if req not in names:
+                    report.error(f'"{meta["yaaddiFile"]}" is missing {req}')
+    except zipfile.BadZipFile:
+        report.error(f'"{meta["yaaddiFile"]}" does not contain a valid zip payload')
+
+
 def validate_glossary(source_dir, report, cards=None):
     """Checks source/glossary.csv — see docs/GLOSSARY.md in the app repo for
     the feature this feeds (tap-to-define technical terms, one shared
@@ -1338,6 +1372,7 @@ def validate_course_folder(course_dir, check_source=False):
     report = Report(name)
     meta = validate_meta_json(course_dir, report)
     validate_zip(course_dir, meta, report)
+    validate_yaaddi_file(course_dir, meta, report)
     if check_source:
         validate_source(course_dir, report, meta=meta)
     return report, meta

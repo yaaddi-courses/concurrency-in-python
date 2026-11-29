@@ -9,12 +9,14 @@ on:
     paths:
       - "meta.json"
       - "*.zip"
+      - "*.yaaddi"
       - "source/**"
   push:
     branches: [main]
     paths:
       - "meta.json"
       - "*.zip"
+      - "*.yaaddi"
       - "source/**"
   workflow_dispatch: {}
 
