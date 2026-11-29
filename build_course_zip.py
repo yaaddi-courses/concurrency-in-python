@@ -28,12 +28,12 @@ Run this after any change to a course's source/, then `git add
 "Adding a new course" / "Updating an existing course" sections.
 """
 
+import configparser
 import csv
 import io
 import json
 import os
 import re
-import subprocess
 import sys
 import zipfile
 
@@ -87,19 +87,17 @@ def detect_source_metadata(course_dir):
             course_id = None
     repo = None
     branch = "main"
-    try:
-        res = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=course_dir,
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode == 0:
-            m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$", res.stdout.strip())
+    git_config = os.path.join(course_dir, ".git", "config")
+    if os.path.isfile(git_config):
+        try:
+            cp = configparser.ConfigParser()
+            cp.read(git_config, encoding="utf-8")
+            url = cp.get('remote "origin"', "url", fallback="").strip()
+            m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$", url)
             if m:
                 repo = m.group(1)
-    except Exception:
-        repo = None
+        except Exception:
+            repo = None
     if not repo:
         return None
     payload = {"repo": repo, "branch": branch}
