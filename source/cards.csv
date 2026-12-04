@@ -1048,3 +1048,6 @@ asyncio.run(main())|hi",,,,"The code prints 'hi' because while create_task sched
 2020,80,multiple_choice,exam,,A bounded queue at maxsize makes `put()`:,Fail silently|Drop items|Wait,2,,,That is backpressure on the producer.
 2021,81,multiple_choice,exam,,A deadlock freezes the system because tasks:,Wait forever|Crash|Finish early,0,,,Race conditions give wrong results instead.
 2022,85,multiple_choice,exam,,"Choosing a model, first ask: I/O-bound or:",Disk-bound|CPU-bound|Memory-bound,1,,,"That decides between threads, processes or asyncio."
+2023,29,multiple_choice,exercise,322,"`shared_memory.SharedMemory(create=True, size=16)` creates:",Shared RAM|New thread|HTTP socket|CSV file,0,,,`shared_memory` allocates a 16-byte block of OS shared RAM readable across processes.
+2024,39,multiple_choice,exercise,424,`ThreadPoolExecutor(max_workers=4)` caps active threads at:,1|2|4|8,2,,,`max_workers=4` limits the thread pool to at most `4` concurrent worker threads.
+2025,43,multiple_choice,exercise,460,`fut.add_done_callback(lambda f: print(1))` runs when:,fut starts|fut finishes|loop starts|pool closes,1,,,`add_done_callback` schedules `fn(fut)` to run automatically as soon as `fut` completes.
