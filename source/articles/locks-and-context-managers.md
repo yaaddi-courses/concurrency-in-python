@@ -1,6 +1,6 @@
 # Locks: acquire, release and the with statement
 
-**Covers:** Lock, threading.Lock, acquire(), release(), __enter__, __exit__, RLock, threading.RLock
+**Covers:** Lock, threading.Lock, acquire(), release(), __enter__, __exit__, RLock, threading.RLock, thread-safe, mutual exclusion, synchronization, reentrant, context manager, context managers
 
 ## Taking turns on shared data {#overview}
 A lock is the tool that fixes a race condition. It lets one thread at a time into a critical section, and makes the others wait at the door. This article covers the basic lock, and the way to use it safely.
@@ -28,6 +28,21 @@ A `threading.Lock` is a mutex you create with `threading.Lock()`. Only one threa
 
 ## RLock {#rlock}
 An `RLock`, a reentrant lock, can be taken again by the thread that already holds it. It counts how many times it was taken, and is free only after the same number of releases. A plain lock would make such a thread wait for itself for ever. It is needed when one locked function calls another that takes the same lock.
+
+## Thread-safe {#thread-safe}
+queue.Queue is thread-safe: threads can put and get without extra locking. Using thread-safe parts does not make your whole program safe, because a check followed by an action can still be interrupted between the two.
+
+## Mutual exclusion {#mutual-exclusion}
+A lock is the usual way to get mutual exclusion. Every piece of code that touches the shared data has to use the same lock, otherwise the protection has a hole.
+
+## Synchronization {#synchronization}
+Locks, events, conditions, semaphores and barriers are synchronization tools. Each answers a different question, such as who may enter, or has something happened yet. Use as little as correctness needs, since waiting reduces the benefit of concurrency.
+
+## Reentrant {#reentrant}
+A reentrant lock can be taken again by its owner, which matters when one locked function calls another that takes the same lock. It counts the acquisitions and is free only after the same number of releases.
+
+## Context manager {#context-manager}
+Locks and executors are context managers. The cleanup runs even when the block raises an exception, so it is harder to forget a release or a shutdown.
 
 ## A worked example {#example}
 The counter from the previous article, now safe:

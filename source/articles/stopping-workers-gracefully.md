@@ -1,6 +1,6 @@
 # Stopping workers cleanly: poison pills and graceful shutdown
 
-**Covers:** poison pill, graceful shutdown, graceful-shutdown
+**Covers:** poison pill, graceful shutdown, graceful-shutdown, worker, sentinel, workers, sentinel value
 
 ## Ending a long-running worker without breaking it {#overview}
 Workers that loop for ever, taking jobs from a queue, will have to be stopped sooner or later. Killing them is quick, but it can lose a job half done, or leave a file half written. The better way is to tell them to finish what they have and then leave.
@@ -13,6 +13,15 @@ A graceful shutdown is stopping a program in an orderly way: stop taking new wor
 
 ## Graceful-shutdown {#graceful-shutdown-hyphen}
 The hyphenated form, graceful-shutdown, is the same idea used before another word, as in "a graceful-shutdown handler". It means a piece of code that carries out the orderly stop.
+
+## Worker {#worker}
+The word describes a role, not a type: a thread, a process or an asyncio task can each be a worker. Usually you start a few and give them many jobs, instead of starting a new one for every job.
+
+## Sentinel {#sentinel}
+Workers often use None as a sentinel on a queue. Choose a value that can never be a real job. The poison pill is a sentinel used to shut workers down.
+
+## sentinel value {#sentinel-value}
+A special item that means stop, not real work.
 
 ## A worked example {#example}
 Two workers take jobs from one queue. The parent sends the jobs, then one marker for each worker.

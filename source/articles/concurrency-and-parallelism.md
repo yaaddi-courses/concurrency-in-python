@@ -1,6 +1,6 @@
 # Concurrency and parallelism
 
-**Covers:** concurrency, parallelism, event loop, CPU, os.cpu_count(), time.sleep(), I/O-bound, CPU-bound
+**Covers:** concurrency, parallelism, event loop, CPU, os.cpu_count(), time.sleep(), I/O-bound, CPU-bound, interpreter, interpreters
 
 ## Two words that people mix up {#overview}
 Say you cook dinner while a pot boils. You do not stand and watch the pot. You chop vegetables, check the pot now and then, and the whole meal is ready sooner. That is concurrency. Now imagine two cooks, each doing a different dish at the very same moment. That is parallelism. A program can use either idea, and Python gives you different tools for each, so it pays to keep the words apart from the start.
@@ -28,6 +28,12 @@ A program is CPU-bound when its speed is limited by raw calculation. The CPU is 
 
 ## Event loop {#event-loop}
 An event loop is a mechanism, usually one per program, that runs and schedules tasks one at a time and switches between them whenever one has to wait. It runs in a single thread. The `asyncio` library is built around one. Because only one task runs at a time, it is concurrent, but not parallel.
+
+## Interpreter {#interpreter}
+CPython first turns your source into bytecode and then executes it. Each process started by multiprocessing has its own interpreter, which is why processes can run Python code on several cores at once.
+
+## interpreters {#interpreters}
+Each one reads and runs Python code. Since Python 3.14, one process can hold several isolated interpreters.
 
 ## A worked example {#example}
 Three jobs, each needing a one-second wait, such as three slow web requests.

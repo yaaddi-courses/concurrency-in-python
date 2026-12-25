@@ -18,7 +18,7 @@ Real programs run groups of tasks: ten downloads, three queries. Asyncio offers 
 `asyncio.TaskGroup` is a context manager that runs tasks as a team. Leaving the `async with` block waits for all tasks. If one fails, the group cancels the rest and then raises the errors, so no task is left running by accident. It is the modern, safer alternative to `gather`.
 
 ## ExceptionGroup {#exceptiongroup}
-`ExceptionGroup` is an exception that holds several exceptions at once. A `TaskGroup` raises one when more than one task fails. You catch it with `except*`, which matches the contained errors by type.
+`ExceptionGroup` is an exception that holds several exceptions at once. A `TaskGroup` raises one when its tasks fail, even if only one of them did. You catch it with `except*`, which matches the contained errors by type.
 
 ## asyncio.wait {#asyncio-wait}
 `asyncio.wait(tasks, return_when=...)` waits for a set of tasks and returns two sets, the done and the pending. It does not cancel or collect results by itself.

@@ -1,6 +1,6 @@
 # The GIL and why CPython has one
 
-**Covers:** GIL, mutex, reference counting, bytecode, switch interval, setswitchinterval, JIT, ABI
+**Covers:** GIL, mutex, reference counting, bytecode, switch interval, setswitchinterval, JIT, ABI, context switching, context-switching
 
 ## One thread at a time {#overview}
 Python lets you start many threads, but in the standard implementation, only one of them can run Python code at any instant. The rule is enforced by a single lock, the GIL. Understanding it explains most surprises about threads in Python, such as why more threads rarely speed up a calculation.
@@ -16,6 +16,9 @@ Reference counting is how CPython decides when to free an object's memory. Every
 
 ## Bytecode {#bytecode}
 Bytecode is the lower-level set of instructions that Python source is compiled into before the interpreter executes it. The interpreter reads one bytecode instruction after another. The GIL is held while it runs them, and it is released between instructions, not in the middle of one.
+
+## Context switching {#context-switching}
+Context switching is changing which thread or process the CPU is running. Each switch costs a little time, so far more workers than cores can slow a calculation down.
 
 ## Switch interval {#switch-interval}
 The switch interval is the timer that controls how often CPython considers handing the GIL to another waiting thread. The default is 5 milliseconds. When it passes, the running thread is asked to give up the lock at the next convenient point.

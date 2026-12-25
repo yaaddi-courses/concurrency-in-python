@@ -1,6 +1,6 @@
 # Streams: reading and writing network data
 
-**Covers:** StreamReader, StreamWriter, open_connection(), start_server(), drain(), write(), readline(), read()
+**Covers:** StreamReader, StreamWriter, open_connection(), start_server(), drain(), write(), readline(), read(), stream, socket, buffer
 
 ## Network programs in a few lines {#overview}
 A server must handle many connections at once, each of them mostly waiting for data. That is exactly what asyncio is good at. The streams interface hides the low-level details, and gives you a reader and a writer for every connection.
@@ -9,10 +9,10 @@ A server must handle many connections at once, each of them mostly waiting for d
 A `StreamReader` is the object you read from. Its methods are awaitable: `await reader.read(n)` waits for up to n bytes, `await reader.readline()` waits for one line.
 
 ## StreamWriter {#streamwriter}
-A `StreamWriter` is the object you write to. `writer.write(data)` puts bytes in a buffer and returns at once. `await writer.drain()` waits until the buffer has been sent. `writer.close()` ends the connection.
+A `StreamWriter` is the object you write to. `writer.write(data)` puts bytes in a buffer and returns at once. `await writer.drain()` waits until the buffer has drained enough to take more. `writer.close()` ends the connection.
 
 ## open_connection() {#open-connection}
-`asyncio.open_connection(host, port)` opens a connection to a server and returns a reader and a writer. It is the other side side.
+`asyncio.open_connection(host, port)` opens a connection to a server and returns a reader and a writer. It is the client's side of the connection.
 
 ## start_server() {#start-server}
 `asyncio.start_server(callback, host, port)` starts a server. For every new connection, it calls your callback with a reader and a writer. The callback is a coroutine, so thousands of connections can be handled at once.
@@ -21,13 +21,22 @@ A `StreamWriter` is the object you write to. `writer.write(data)` puts bytes in 
 `write()` adds data to the writer's buffer, or writes to a file. On a stream writer, it does not wait, so the data may not have left yet.
 
 ## drain() {#drain}
-`drain()` waits until the write buffer of the stream writer has been flushed. Awaiting it after writing keeps the memory use low when the other side is slow, since it pauses a fast writer.
+`drain()` waits until the write buffer of the stream writer is small enough to take more data. Awaiting it after writing keeps the memory use low when the other side is slow, since it pauses a fast writer.
 
 ## readline() {#readline}
 `readline()` waits for one full line, up to and including the newline character. Once the stream is over, it gives back empty `bytes`, which is the signal to stop looping.
 
 ## read() {#read}
 `read(n)` reads up to n bytes from a stream. With no argument, it reads until the end of the stream.
+
+## stream {#stream}
+A reader or writer that moves bytes over a connection a piece at a time.
+
+## socket {#socket}
+One end of a network connection.
+
+## buffer {#buffer}
+Memory that holds data until it can be used or sent.
 
 ## A worked example {#example}
 A small echo server and a connecting program, inside one program:
@@ -83,7 +92,7 @@ Count the connections. A thread per connection needs about 8 MB of stack in the 
 | Call | Waits? | Purpose |
 |---|---|---|
 | `write(data)` | No | Buffer bytes |
-| `await drain()` | Yes | Wait for the buffer to empty |
+| `await drain()` | Yes | Wait for the buffer to shrink |
 | `await readline()` | Yes | One line |
 | `await read(n)` | Yes | Up to n bytes |
 
@@ -92,6 +101,6 @@ Writing without ever awaiting `drain()`, so memory grows with a slow reader. Ano
 
 ## Key points {#key-points}
 - A reader and a writer represent each connection. `start_server` and `open_connection` make them.
-- `write()` buffers; `await drain()` waits for it to be sent.
+- `write()` buffers; `await drain()` waits until the buffer has room.
 - Streams carry bytes. An empty result means the end.
 - Tasks make thousands of connections cheap.

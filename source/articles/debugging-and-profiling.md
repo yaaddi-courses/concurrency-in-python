@@ -1,12 +1,20 @@
 # Debugging and profiling concurrent programs
 
-**Covers:** cProfile, asyncio debug mode, SIGSTOP, SIGCONT
+**Covers:** cProfile, asyncio debug mode, SIGSTOP, SIGCONT, memory leak, thread dump, profiler, traceback, memory leaks
 
 ## Finding out why it is slow or stuck {#overview}
 Concurrent programs fail in ways that ordinary ones do not: they freeze, they are slower than expected, or they print warnings about things that never ran. Python gives you a profiler for finding slow code, a debug mode for asyncio, and signals that can freeze and resume a process from outside.
 
 ## cProfile {#cprofile}
-`cProfile` is Python's built-in profiler. It records how many times each function was called and how much time it used. It tells you where the time goes. It measures the calling thread's time, so for threads and processes, profile the worker's function on its own.
+`cProfile` is Python's built-in profiler. It records how many times each function was called and how much time it used. It tells you where the time goes. Before Python 3.12 it measured only the thread that started it. Newer versions also see other threads, but their timings mix, so profiling one worker's function on its own is still clearer. A child process is never included.
+
+Python 3.15 moved `cProfile` into `profiling.tracing` (the old name still works) and added `profiling.sampling`, which can inspect a program that is already running.
+
+## Memory leak {#memory-leak}
+A memory leak is memory that is no longer needed but is never released, so use keeps growing. A queue with no limit, or a list of finished futures that nobody clears, can cause one.
+
+## Thread dump {#thread-dump}
+A thread dump shows what every thread is doing at one moment. `faulthandler.dump_traceback()` prints one, which shows where a stuck program is waiting.
 
 ## Asyncio debug mode {#asyncio-debug-mode}
 Asyncio debug mode turns on extra checks in the event loop. It reports coroutines that were never awaited, and it logs any callback or task step that blocks the loop for more than 100 milliseconds. Turn it on with `asyncio.run(main(), debug=True)` or by setting the environment variable `PYTHONASYNCIODEBUG=1`. It slows the program, so use it for development.
@@ -16,6 +24,15 @@ Asyncio debug mode turns on extra checks in the event loop. It reports coroutine
 
 ## SIGCONT {#sigcont}
 `SIGCONT` resumes a process that was paused by SIGSTOP. Together they are the Unix way of pausing and continuing a program without changing its code.
+
+## profiler {#profiler}
+A tool that measures where a program spends its time.
+
+## traceback {#traceback}
+The printed list of calls that led to an error.
+
+## memory leaks {#memory-leaks}
+Cases where memory that is no longer needed is never released.
 
 ## A worked example {#example}
 Profile a function that does two kinds of work:

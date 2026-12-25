@@ -1,6 +1,6 @@
 # Timeouts and shielding in asyncio
 
-**Covers:** asyncio.timeout, timeout(), asyncio.wait_for, wait_for(), asyncio.shield, shield()
+**Covers:** asyncio.timeout, timeout(), asyncio.wait_for, wait_for(), asyncio.shield, shield(), timeout, cancellation
 
 ## Never wait for ever {#overview}
 Anything that touches a network can hang. A program that waits without a limit hangs with it. Asyncio has two ways to put a deadline on a wait, and one way to protect an important job from being cancelled by accident.
@@ -22,6 +22,9 @@ Anything that touches a network can hang. A program that waits without a limit h
 
 ## shield() {#shield}
 `shield()` is what you write after importing the name directly. Keep a reference to the shielded job even when you stop waiting for it, so that its result or error is not lost.
+
+## cancellation {#cancellation}
+Asking a task to stop before it finishes.
 
 ## A worked example {#example}
 A deadline on one operation:

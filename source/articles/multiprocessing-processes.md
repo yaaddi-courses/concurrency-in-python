@@ -1,6 +1,6 @@
 # Processes: starting, stopping and checking them
 
-**Covers:** multiprocessing.Process, exitcode, terminate(), process.terminate, kill(), get_context(), __main__ guard, __name__
+**Covers:** multiprocessing.Process, exitcode, terminate(), process.terminate, kill(), get_context(), __main__ guard, __name__, process, processes, process(), subprocess, exit code
 
 ## A separate program with its own memory {#overview}
 A thread shares memory with the others, and shares the GIL. A process is a whole separate program: its own memory, its own interpreter and its own GIL. That is why processes give real parallelism for calculation. The price is that they cannot share variables, and starting one costs more than starting a thread.
@@ -12,7 +12,7 @@ A thread shares memory with the others, and shares the GIL. A process is a whole
 `exitcode` is an attribute that tells how a process ended. It is `None` while the process is still running, 0 after a normal finish, a positive number if the code stopped with an error number, and a negative number such as -15 if a signal ended it.
 
 ## terminate() {#terminate}
-`terminate()` stops a process by sending it the terminate signal. It is a polite ask that the operating system delivers at once. The process gets no chance to clean up, so files it was writing can be left half done.
+`terminate()` stops a process by sending it the terminate signal. On Linux and macOS the process gets SIGTERM, which it can catch; on Windows it is ended directly. Unless it handles the signal, it gets no chance to clean up, so files it was writing can be left half done.
 
 ## process.terminate {#process-terminate}
 `process.terminate` is the same method seen as an attribute of a process object, written in full as `p.terminate()`. Use it for a worker that must be stopped from outside, for example after a timeout. A better design asks the worker to stop on its own, as a later article shows.
@@ -28,6 +28,17 @@ A thread shares memory with the others, and shares the GIL. A process is a whole
 
 ## __main__ guard {#main-guard}
 The `__main__` guard is the line `if __name__ == "__main__":`, placed around the code that starts processes. It matters here because a new process may import the script again, and without the guard, each child would start more children.
+
+## Process {#process}
+When you start a Python script, the operating system creates a process for it. Two processes do not see each other's variables, so they must send data to share it. That separation costs some memory and startup time, and it also means a crash in one usually leaves the other running.
+
+`process()` is not a function you call to create a process. A process is an object. You create a `multiprocessing.Process` with a target function and then call its `start()` method. A name like `process()` would suggest an ordinary function call, which only runs code in the current process.
+
+## subprocess {#subprocess}
+A separate program or process started by your program.
+
+## exit code {#exit-code}
+A number a finished process leaves behind; 0 means success.
 
 ## A worked example {#example}
 A worker process that exits cleanly, and one that is ended from outside.
@@ -56,7 +67,7 @@ if __name__ == "__main__":
     print(q.exitcode != 0)  # True
 ```
 
-Before it starts, `p.exitcode` is `None`. After a normal end, it is 0. The second process would sleep for 30 seconds, but `terminate()` sent the terminate signal, so it ended at once. On Linux and macOS the code is -15, the negative of the signal number, and on Windows it is 1. The comparison with 0 is true on every system.
+Before it starts, `p.exitcode` is `None`. After a normal end, it is 0. The second process would sleep for 30 seconds, but `terminate()` sent the terminate signal, so it ended at once. On Linux and macOS the code is -15, the negative of the signal number. Recent Windows versions of Python report the same value. The comparison with 0 is true on every system.
 
 The same job through a context:
 
@@ -80,7 +91,7 @@ Count the cost of a process against a thread. Starting a thread takes about 0.1 
 
 | Call | Signal | Can the process clean up? |
 |---|---|---|
-| `terminate()` | terminate signal | No time to, but it can catch the signal |
+| `terminate()` | terminate signal | On Linux and macOS, only if it catches the signal |
 | `kill()` | SIGKILL | No, never |
 
 ## A common mistake {#mistake}

@@ -1,6 +1,6 @@
 # Executors and Future objects
 
-**Covers:** ThreadPoolExecutor, ProcessPoolExecutor, Future object, Future, submit(), map(), shutdown(), result()
+**Covers:** ThreadPoolExecutor, ProcessPoolExecutor, Future object, Future, submit(), map(), shutdown(), result(), executor, executors, InterpreterPoolExecutor, thread pool, process pool
 
 ## Pools instead of one thread per job {#overview}
 Starting a thread or a process for every small job wastes time and can use up the machine. A pool starts a fixed number of workers once, and feeds them jobs as they become free. The `concurrent.futures` module gives threads and processes the same simple interface for this.
@@ -10,6 +10,9 @@ Starting a thread or a process for every small job wastes time and can use up th
 
 ## ProcessPoolExecutor {#processpoolexecutor}
 `ProcessPoolExecutor` runs jobs in a pool of processes. It suits CPU-bound work, since each process has its own GIL and can use its own core. The functions and arguments must be picklable, because they are sent to other processes.
+
+## InterpreterPoolExecutor {#interpreterpoolexecutor}
+Python 3.14 added `InterpreterPoolExecutor`. It is a thread pool in which every worker thread has its own interpreter and its own GIL, so pure-Python calculation can use several cores inside one process. The interpreters are isolated: functions, arguments and results are copied between them with `pickle`, as with a process pool. Some third-party extension modules do not support it yet.
 
 ## submit() {#submit}
 `submit()` schedules a function on the executor and returns a `Future` straight away. You pass the function and its arguments: `executor.submit(pow, 2, 5)`.
@@ -28,6 +31,15 @@ A `Future` is the class of those placeholders, from `concurrent.futures`. Asynci
 
 ## shutdown() {#shutdown}
 `shutdown()` tells the executor to finish its work and free its workers. Using the executor in a `with` block calls it for you when the block ends, and waits for the jobs.
+
+## Executor {#executor}
+ThreadPoolExecutor and ProcessPoolExecutor share the same methods, so you can often switch between them with one line. The executor decides which worker runs each job.
+
+## thread pool {#thread-pool}
+A fixed set of worker threads that take jobs as they become free.
+
+## process pool {#process-pool}
+A fixed set of worker processes that take jobs as they become free.
 
 ## A worked example {#example}
 ```python
@@ -93,7 +105,7 @@ Count a case. 8 jobs of 1 second each (a wait) with a pool of 4 threads: two rou
 Calling `result()` right after each `submit()` in a loop, which waits for every job in turn and removes the concurrency. Submit them all first, then collect. Another is using a thread pool for calculation and expecting a speed-up.
 
 ## Key points {#key-points}
-- A pool reuses workers. Thread pools suit waiting, process pools suit calculation.
+- A pool reuses workers. Thread pools suit waiting, process pools suit calculation. From Python 3.14, an interpreter pool can also run calculation in parallel.
 - `submit()` gives a `Future`, and `result()` waits for it or raises its error.
 - `map()` keeps the input order.
 - Use `with` so `shutdown()` is called for you.

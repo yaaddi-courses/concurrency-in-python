@@ -1,6 +1,6 @@
 # Main, worker and daemon threads
 
-**Covers:** run(), RuntimeError, daemon thread, main thread, threading.main_thread(), sys.exit(), os._exit(), signal.signal()
+**Covers:** run(), RuntimeError, daemon thread, main thread, threading.main_thread(), sys.exit(), os._exit(), signal.signal(), daemon
 
 ## Who keeps the program alive {#overview}
 When a Python program starts, there is already one thread running. Every thread you create is another. Whether the program stays alive depends on which kind of thread is still running, and on how the program is asked to stop.
@@ -28,6 +28,9 @@ A daemon thread is a thread marked with `daemon=True`. Python does not wait for 
 
 ## signal.signal() {#signal-signal}
 `signal.signal()` registers a function to run when the process receives a signal, such as the interrupt from pressing Ctrl+C. It can be called only from the main thread, and handlers run in the main thread too.
+
+## daemon {#daemon}
+A background thread that does not keep the program alive.
 
 ## A worked example {#example}
 The difference between a normal and a daemon thread:

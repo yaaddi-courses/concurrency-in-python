@@ -77,6 +77,16 @@ MAX_TYPING_CARD_RATIO = 0.1
 MAX_PROMPT_WORDS = 10
 MAX_OPTION_WORDS = 3
 MAX_TOTAL_WORDS = 10
+# Owner 2026-12-21 (General Knowledge in Pictures): a place-name option written in full
+# ("Rio de Janeiro, Brazil") is one thing to remember, not four, so a proper-noun place
+# name may run to MAX_PLACE_WORDS words. Every word must be capitalised or a small joiner.
+MAX_PLACE_WORDS = 4
+_PLACE_JOINERS = {"de", "of", "del", "la", "al", "el", "the", "da", "do"}
+
+
+def _is_place_name(option: str) -> bool:
+    words = option.replace(",", " ").split()
+    return 0 < len(words) <= MAX_PLACE_WORDS and all(w[:1].isupper() or w in _PLACE_JOINERS for w in words)
 
 # Only these types hold genuinely parallel, human-read "pick one/some of
 # these" choices in `options` — the per-option word check only makes sense
@@ -85,12 +95,17 @@ MAX_TOTAL_WORDS = 10
 # steps, code_fill/command_output's code-or-output text, numeric_answer's
 # `value|tolerance|unit`, short_answer/type_answer's single accepted
 # answer) where a "3 words per option" rule doesn't apply.
-CHOICE_LIST_TYPES = {"multiple_choice", "multi_select", "image_choice", "select_blank"}
+CHOICE_LIST_TYPES = {"multiple_choice", "multi_select", "image_choice", "select_blank", "media_card"}
 
 # Card art is generated at 256x256 (generate_asset.py's default) and shown
 # at small sizes throughout the app — anything larger is wasted bytes
 # bundled into every course zip for no visible benefit.
 MAX_IMAGE_DIMENSION = 256
+
+# Card pictures are shown in a box 240 dp high (CardImage.tsx), about 650-720 px on a phone, so a 256 px photo is
+# blown up almost 3x and looks soft. Card pictures may be up to 512 px (2x, sharp, small as JPEG); deck images
+# (unit*.png) stay at 256 (owner 2026-12-18).
+MAX_CARD_IMAGE_DIMENSION = 512
 
 # The course cover is a deliberate exception: it fills a wide 2.4:1
 # marketplace banner slot (MarketplaceScreen.tsx's cardImage style), so it's
@@ -491,23 +506,147 @@ BLANK_RE = re.compile(r"_{3,}")
 # "Listen: What does X do?" - a leftover authoring label, not a task (see validate_cards).
 STRAY_LISTEN_PREFIX_RE = re.compile(r"^\s*listen\s*[:,\-–—]", re.IGNORECASE)
 
+_NON_NEG_INT_RE = re.compile(r"^\d+$")
+_ABOVE_OPTION_RE = re.compile(r"\b(?:all|none|both|neither)\s+of\s+the\s+above\b", re.IGNORECASE)
+_CODE_SPAN_RE = re.compile(r"`[^`\n]+`")
+_PROMPT_HINT_TEXT_RE = re.compile(
+    r"\((?:one|two|three|four|five|\d+)\s+(?:word|words|digit|digits|letter|letters|character|characters|item|items)\)"
+    r"|\(\s*starts?\s+with\s+[^)]+\)"
+    r"|\(\s*(?:acronym|abbreviation|singular|plural|lowercase|uppercase|no spaces|exact name|module name|method name|function name|keyword)\s*\)",
+    re.IGNORECASE,
+)
+_PROMPT_HINT_PARENS_BLANK_RE = re.compile(r"(?<![A-Za-z0-9_])\([A-Za-z0-9_ -]*_{2,}[A-Za-z0-9_ -]*\)")
+_ARTICLE_BEFORE_BLANK_RE = re.compile(r"\b(an?)\s+_{3,}", re.IGNORECASE)
+_ABSURD_DISTRACTORS = frozenset({
+    "magic", "pure luck", "horoscope", "astrology", "aliens", "unicorns", "telepathy", "witchcraft",
+    "random guess", "guess randomly", "nothing bad happens", "they are all identical", "all of them are identical",
+    "skip tests", "delete everything", "always crashes", "always breaks", "never tested", "the weather",
+})
+_WEATHER_CONTEXT_RE = re.compile(
+    r"\b(?:weather|climate|rain|storm|wind|forecast|temperature|season|meteorolog|atmosphere|sun|snow|cloud)\b",
+    re.IGNORECASE,
+)
+
+
+def _needs_an(option):
+    """True if option definitely takes 'an', False if it definitely takes 'a', None if ambiguous."""
+    cleaned = option.strip().lstrip("`'\"(")
+    if not cleaned:
+        return None
+    first = re.split(r"[\s/-]+", cleaned)[0]
+    if not first or not first[0].isalpha():
+        return None
+    if first.isupper() and 2 <= len(first) <= 5:
+        return None
+    low = first.lower()
+    if low[0] in ("u", "h") or low.startswith(("eu", "one", "once")):
+        return None
+    return low[0] in "aeio"
+
 
 def _check_importer_rules(c, ctype, cid, report):
-    """Rules the APP enforces at import, so a course that passes here also installs.
+    """Rules the APP enforces at import (plus duplicate/shuffle-breaking option checks),
+    so a course that passes here also installs and grades cleanly."""
+    raw_options = c.get("options") or ""
+    options = _split_options(raw_options) if raw_options.strip() else []
+    correct_raw = (c.get("correct_index") or "").strip()
 
-    Found 2026-09-30: four published courses could not be imported at all (a
-    match_pairs option with no separator, a select_blank prompt with no blank)
-    and this validator had passed them.
-    """
-    if ctype == "match_pairs":
-        options = [o for o in _split_options((c.get("options") or "").strip()) if o.strip()]
+    if ctype in CHOICE_LIST_TYPES:
         if len(options) < 2:
+            report.error(f"card {cid}: {ctype} needs at least 2 options, got {len(options)}")
+        if any(not o.strip() for o in options):
+            report.error(f"card {cid}: {ctype} has an empty option")
+        seen = set()
+        dups = []
+        for o in options:
+            key = o.strip()
+            if not key:
+                continue
+            if key in seen:
+                dups.append(key)
+            seen.add(key)
+        if dups:
+            report.error(
+                f"card {cid}: {ctype} has duplicate option(s): "
+                + ", ".join(repr(d) for d in dict.fromkeys(dups))
+            )
+        for o in options:
+            if _ABOVE_OPTION_RE.search(o):
+                report.error(
+                    f'card {cid}: option "{o.strip()}" references option position and breaks when options are shuffled'
+                )
+        parts = [p.strip() for p in correct_raw.split("|")] if correct_raw else []
+        if ctype == "multi_select":
+            if not parts or any(not _NON_NEG_INT_RE.fullmatch(p) for p in parts):
+                report.error(f'card {cid}: multi_select has invalid correct_index "{correct_raw}"')
+            else:
+                idxs = [int(p) for p in parts]
+                if any(i < 0 or i >= len(options) for i in idxs):
+                    report.error(
+                        f'card {cid}: multi_select correct_index "{correct_raw}" is out of range for {len(options)} option(s)'
+                    )
+                elif len(idxs) != len(set(idxs)):
+                    report.error(f'card {cid}: multi_select correct_index "{correct_raw}" contains duplicate index values')
+                elif len(idxs) == 1:
+                    report.warn(f"card {cid}: multi_select has only 1 correct option — use multiple_choice instead")
+        else:
+            if len(parts) != 1 or not _NON_NEG_INT_RE.fullmatch(parts[0]):
+                report.error(f'card {cid}: {ctype} needs exactly one numeric correct_index, got "{correct_raw}"')
+            else:
+                idx = int(parts[0])
+                if not 0 <= idx < len(options):
+                    report.error(
+                        f"card {cid}: {ctype} correct_index {idx} is out of range for {len(options)} option(s)"
+                    )
+
+    if ctype == "match_pairs":
+        pairs = [o for o in options if o.strip()]
+        if len(pairs) < 2:
             report.error(f'card {cid}: match_pairs needs at least 2 pairs as "left↔right"')
-        for option in options:
+        lefts = set()
+        rights = set()
+        for option in pairs:
             if not any(sep in option for sep in ("↔", ":", "/", ",")):
                 report.error(
                     f'card {cid}: match_pairs option "{option}" has no separator - write it as "left↔right"'
                 )
+            elif "↔" in option:
+                left_raw, right_raw = option.split("↔", 1)
+                left_key = left_raw.strip().lower()
+                right_key = right_raw.strip().lower()
+                if left_key in lefts:
+                    report.error(f'card {cid}: match_pairs has duplicate left side "{left_raw.strip()}"')
+                lefts.add(left_key)
+                if right_key in rights:
+                    report.error(f'card {cid}: match_pairs has duplicate right side "{right_raw.strip()}"')
+                rights.add(right_key)
+    elif ctype == "true_false":
+        first_opt = options[0].strip().lower() if options else ""
+        if correct_raw.lower() not in ("true", "false") and first_opt not in ("true", "false"):
+            report.error(f'card {cid}: true_false needs correct_index "true" or "false", got "{correct_raw}"')
+    elif ctype == "order":
+        items = [o.strip() for o in options if o.strip()]
+        if len(items) < 2:
+            report.error(f"card {cid}: order needs at least 2 items, got {len(items)}")
+        seen_items = set()
+        dup_items = []
+        for item in items:
+            if item in seen_items:
+                dup_items.append(item)
+            seen_items.add(item)
+        if dup_items:
+            report.error(
+                f"card {cid}: order has duplicate item(s): "
+                + ", ".join(repr(d) for d in dict.fromkeys(dup_items))
+            )
+    elif ctype == "reading_passage":
+        if len(options) < 3:
+            report.error(f"card {cid}: reading_passage needs options[0] as the question plus at least 2 choices")
+        elif not _NON_NEG_INT_RE.fullmatch(correct_raw) or not 0 <= int(correct_raw) < len(options) - 1:
+            report.error(
+                f"card {cid}: reading_passage needs a single numeric correct_index in "
+                f'0..{max(0, len(options) - 2)}, got "{correct_raw}"'
+            )
     elif ctype == "select_blank" and "___" not in (c.get("prompt") or ""):
         report.error(f'card {cid}: select_blank prompt must contain a "___" blank to fill in')
     elif ctype == "select_blank":
@@ -515,7 +654,7 @@ def _check_importer_rules(c, ctype, cid, report):
         # are several, fills them from the option split on "/", one part per blank; any other split
         # puts the whole option in the first blank and leaves the rest empty (e.g. "I/O/CPU" for two).
         blanks = len(BLANK_RE.findall(c.get("prompt") or ""))
-        for option in _split_options(c.get("options") or "") if blanks > 1 else []:
+        for option in options if blanks > 1 else []:
             parts = option.split("/")
             if len(parts) != blanks or not all(parts):
                 report.error(
@@ -523,6 +662,86 @@ def _check_importer_rules(c, ctype, cid, report):
                     f'non-empty "/"-separated parts, one per blank - "{option}" has {len(parts)}; '
                     'a part cannot contain "/" itself (reword it, or use one blank)'
                 )
+
+
+def _check_option_tells(c, ctype, cid, report, course_name=""):
+    """High-precision warnings for choice-card tells: leftover format hints,
+    select_blank a/an elimination, backtick formatting tells, and absurd wrong options."""
+    if ctype not in CHOICE_LIST_TYPES or (c.get("role") or "") == "preview":
+        return
+    raw_options = c.get("options") or ""
+    options = _split_options(raw_options) if raw_options.strip() else []
+    correct_raw = (c.get("correct_index") or "").strip()
+    parts = [p.strip() for p in correct_raw.split("|")] if correct_raw else []
+    if not parts or any(not _NON_NEG_INT_RE.fullmatch(p) for p in parts):
+        return
+    correct_indices = [int(p) for p in parts]
+    if any(i < 0 or i >= len(options) for i in correct_indices):
+        return
+    correct_set = set(correct_indices)
+    prompt = (c.get("prompt") or "").strip()
+
+    # 1. Leftover typing-card format hint (ignoring code spans like `Semaphore(___)`
+    #    and select_blank's own inline blank such as `(___ parallelism)`)
+    plain_prompt = _CODE_SPAN_RE.sub(" ", prompt)
+    hint_match = _PROMPT_HINT_TEXT_RE.search(plain_prompt)
+    if hint_match is None and ctype != "select_blank":
+        hint_match = _PROMPT_HINT_PARENS_BLANK_RE.search(plain_prompt)
+    if hint_match:
+        report.warn(
+            f'card {cid}: prompt contains leftover format hint "{hint_match.group(0)}" '
+            "that can eliminate options or contradict them"
+        )
+
+    # 2. Single-answer tells: select_blank a/an elimination & backtick formatting tell
+    if len(correct_indices) == 1:
+        c_idx = correct_indices[0]
+        if ctype == "select_blank":
+            art_match = _ARTICLE_BEFORE_BLANK_RE.search(prompt)
+            if art_match:
+                want_an = art_match.group(1).lower() == "an"
+                if _needs_an(options[c_idx]) is want_an:
+                    bad_art = [
+                        o.strip() for i, o in enumerate(options)
+                        if i != c_idx and _needs_an(o) is (not want_an)
+                    ]
+                    if bad_art:
+                        report.warn(
+                            f'card {cid}: "{art_match.group(0)}" grammatically eliminates wrong option(s): '
+                            + ", ".join(repr(b) for b in bad_art)
+                        )
+        if ctype != "image_choice" and len(options) >= 3:
+            c_bt = bool(_CODE_SPAN_RE.search(options[c_idx]))
+            w_bts = [bool(_CODE_SPAN_RE.search(o)) for i, o in enumerate(options) if i != c_idx]
+            if c_bt and not any(w_bts):
+                report.warn(
+                    f"card {cid}: only the correct option uses inline-code backticks — "
+                    "style options consistently so formatting is not a tell"
+                )
+            elif not c_bt and all(w_bts):
+                report.warn(
+                    f"card {cid}: only the wrong options use inline-code backticks — "
+                    "style options consistently so formatting is not a tell"
+                )
+
+    # 3. Unmistakably absurd throwaway wrong options (never flags marked-correct options)
+    absurd = []
+    for i, o in enumerate(options):
+        if i in correct_set:
+            continue
+        norm = o.strip().rstrip(".!?").lower()
+        if norm in _ABSURD_DISTRACTORS or (
+            norm == "weather"
+            and course_name != "wilderness-survival"
+            and not _WEATHER_CONTEXT_RE.search(prompt)
+        ):
+            absurd.append(o.strip())
+    if absurd:
+        report.warn(
+            f"card {cid}: wrong option(s) "
+            + ", ".join(repr(b) for b in absurd)
+            + " read like absurd throwaway fillers — replace with believable distractors"
+        )
 
 
 def validate_cards(units, cards, report, media_files=None):
@@ -580,6 +799,7 @@ def validate_cards(units, cards, report, media_files=None):
 
         _check_inline_code_markup(c, report)
         _check_importer_rules(c, ctype, cid, report)
+        _check_option_tells(c, ctype, cid, report, course_name=getattr(report, "label", ""))
 
         uid = c.get("unit_id")
         if uid not in unit_ids:
@@ -661,7 +881,7 @@ def validate_cards(units, cards, report, media_files=None):
 
             prompt_ok = prompt_words < MAX_PROMPT_WORDS
             if ctype in CHOICE_LIST_TYPES:
-                options_ok = all(w < MAX_OPTION_WORDS for w in option_word_counts)
+                options_ok = all(w < MAX_OPTION_WORDS or _is_place_name(o) for o, w in zip(option_list, option_word_counts))
             else:
                 options_ok = True
             fits_total = total_words <= MAX_TOTAL_WORDS
@@ -682,7 +902,7 @@ def validate_cards(units, cards, report, media_files=None):
                     )
                 else:
                     long_options = [
-                        o for o, w in zip(option_list, option_word_counts) if w >= MAX_OPTION_WORDS
+                        o for o, w in zip(option_list, option_word_counts) if w >= MAX_OPTION_WORDS and not _is_place_name(o)
                     ]
                     report.error(
                         f"card {cid}: option(s) over {MAX_OPTION_WORDS - 1} words: "
@@ -698,7 +918,7 @@ def validate_cards(units, cards, report, media_files=None):
             # belongs in a preview card (always-correct by design), not a
             # graded main/exercise card. Only applies to types that use
             # options as genuinely parallel choices — see CHOICE_LIST_TYPES.
-            if ctype in ("multiple_choice", "multi_select") and len(option_list) > 1:
+            if ctype in ("multiple_choice", "multi_select", "media_card") and len(option_list) > 1:
                 correct_raw = (c.get("correct_index") or "").strip()
                 if correct_raw:
                     try:
@@ -1079,18 +1299,19 @@ def validate_cards(units, cards, report, media_files=None):
 
 
 def validate_zip(course_dir, meta, report):
-    # Validates the actual committed <slug>.zip every course ships (see
-    # README.md's "Delivery mechanism" note) — this is the real artifact
-    # the app downloads and imports, so it gets the same card/media checks
-    # as --source, not just a file-exists check.
+    # Validates the actual committed <slug>.zip or <slug>.yaaddi every course ships
     if not meta or not meta.get("file"):
         return
     zip_path = os.path.join(course_dir, meta["file"])
-    if not zip_path.endswith(".zip") or not os.path.isfile(zip_path):
+    if not (zip_path.endswith(".zip") or zip_path.endswith(".yaaddi")) or not os.path.isfile(zip_path):
         return  # already reported missing by validate_meta_json — nothing more to check here
 
     try:
-        with zipfile.ZipFile(zip_path) as zf:
+        with open(zip_path, "rb") as zfh:
+            raw_bytes = zfh.read()
+        if zip_path.endswith(".yaaddi") and raw_bytes.startswith(b"YADI") and len(raw_bytes) >= 6:
+            raw_bytes = raw_bytes[6:]
+        with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
             names = zf.namelist()
             # Both the bare basename (flat files like "unit1.png") and the
             # full in-zip path (subfolder-qualified refs like
@@ -1133,13 +1354,13 @@ def validate_zip(course_dir, meta, report):
                     if entry.startswith("articles/") and entry.endswith(".md"):
                         body = zf.read(entry).decode("utf-8-sig")
                         zip_anchors[entry[len("articles/"):-3]] = set(ANCHOR_IN_ARTICLE.findall(body))
-                validate_glossary_rows(read_csv_text(glossary_text), report, card_ids, zip_anchors)
+                validate_glossary_rows(read_csv_text(glossary_text), report, card_ids, zip_anchors, media_files)
     except zipfile.BadZipFile:
         report.error(f'"{meta["file"]}" is not a valid zip file')
 
 
 def validate_yaaddi_file(course_dir, meta, report):
-    if not meta or not meta.get("yaaddiFile"):
+    if not meta or not isinstance(meta.get("yaaddiFile"), str) or not meta["yaaddiFile"]:
         return
     yaaddi_path = os.path.join(course_dir, meta["yaaddiFile"])
     if not os.path.isfile(yaaddi_path):
@@ -1153,7 +1374,7 @@ def validate_yaaddi_file(course_dir, meta, report):
     try:
         with zipfile.ZipFile(io.BytesIO(data[6:])) as zf:
             names = set(zf.namelist())
-            for req in ("units.csv", "cards.csv", "glossary.csv"):
+            for req in ("meta.csv", "units.csv", "cards.csv", "glossary.csv"):
                 if req not in names:
                     report.error(f'"{meta["yaaddiFile"]}" is missing {req}')
     except zipfile.BadZipFile:
@@ -1182,8 +1403,10 @@ def validate_glossary(source_dir, report, cards=None):
     if not rows:
         report.error("source/glossary.csv exists but has no rows — add at least one term")
     card_ids = {c.get("id") for c in cards} if cards is not None else None
+    images_dir = os.path.join(source_dir, "images")
+    available = {os.path.relpath(os.path.join(d, f), images_dir).replace(os.sep, "/") for d, _, fs in os.walk(images_dir) for f in fs}
     validate_glossary_rows(
-        rows, report, card_ids, read_article_anchors(os.path.join(source_dir, "articles"))
+        rows, report, card_ids, read_article_anchors(os.path.join(source_dir, "articles")), available
     )
 
 
@@ -1223,13 +1446,16 @@ def validate_article_ref(row_no, term, reference, anchors, report):
         )
 
 
-def validate_glossary_rows(rows, report, card_ids=None, article_anchors=None):
+def validate_glossary_rows(rows, report, card_ids=None, article_anchors=None, media_files=None):
     seen_terms = {}
     for i, row in enumerate(rows, start=1):
         term = (row.get("term") or "").strip()
         definition = (row.get("definition") or "").strip()
         link = (row.get("link") or "").strip()
         validate_article_ref(i, term, (row.get("article") or "").strip(), article_anchors, report)
+        image = (row.get("image") or "").strip()
+        if image and media_files is not None and image not in media_files:
+            report.error(f'glossary.csv row {i} ("{term}"): image "{image}" is not in the course images')
         # Which card actually teaches this term, in teaching order — powers
         # tools/check_key_term_usage.py's forward-reference check (does any
         # EARLIER card use the term before this one introduces it). No
@@ -1342,6 +1568,7 @@ def validate_source(course_dir, report, meta=None):
                         os.path.join(root, fn),
                         f"source/images/{os.path.relpath(os.path.join(root, fn), images_dir).replace(os.sep, '/')}",
                         report,
+                        max_width=MAX_IMAGE_DIMENSION if fn.lower().startswith("unit") else MAX_CARD_IMAGE_DIMENSION,
                     )
 
     validate_deck_images(units, images_dir, report, media_dir)

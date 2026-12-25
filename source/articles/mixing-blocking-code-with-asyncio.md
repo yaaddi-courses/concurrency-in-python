@@ -1,6 +1,6 @@
 # Blocking code, threads and subprocesses in asyncio
 
-**Covers:** run_in_executor, asyncio.to_thread, to_thread(), run_coroutine_threadsafe, requests.get, create_subprocess_exec
+**Covers:** run_in_executor, asyncio.to_thread, to_thread(), run_coroutine_threadsafe, requests.get, create_subprocess_exec, blocking, non-blocking
 
 ## Not every library knows about the event loop {#overview}
 Asyncio works well only when every slow call can be awaited. Many useful libraries are not written that way: they block the thread while they wait. Calling one directly from a coroutine freezes the event loop. Asyncio offers ways to run such code elsewhere, and to start external programs without waiting.
@@ -22,6 +22,12 @@ Asyncio works well only when every slow call can be awaited. Many useful librari
 
 ## create_subprocess_exec {#create-subprocess-exec}
 `asyncio.create_subprocess_exec(program, *args)` starts an external program without blocking the loop. It returns a process object whose output you can read with awaitable calls, and whose end you can await with `await process.wait()`.
+
+## Blocking {#blocking}
+A blocking read stops the thread that called it. With several threads the others can carry on, but in asyncio one blocking call stops every task on the event loop.
+
+## Non-blocking {#non-blocking}
+Asking a queue for an item without waiting is non-blocking: you get an item or an immediate error. In asyncio, awaiting a non-blocking operation lets other tasks run while this one waits for its result.
 
 ## A worked example {#example}
 A blocking function moved off the loop, so that a ticking task goes on.

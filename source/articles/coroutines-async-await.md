@@ -1,6 +1,6 @@
 # Coroutines, async def and await
 
-**Covers:** coroutine, async def, await, awaiting, asyncio.run, asyncio.sleep, SyntaxError, RuntimeWarning
+**Covers:** coroutine, async def, await, awaiting, asyncio.run, asyncio.sleep, SyntaxError, RuntimeWarning, awaitable, awaitables
 
 ## One thread, many jobs in progress {#overview}
 Threads switch whenever the system decides. Asyncio takes a different road: one thread, and the jobs themselves say when they can pause. A job that has to wait says so, the loop runs another job meanwhile, and the first resumes when its wait is over. The tools for this are a few keywords and functions.
@@ -28,6 +28,9 @@ Awaiting is the act of using `await` on something: a coroutine, a task or a futu
 
 ## RuntimeWarning {#runtimewarning}
 `RuntimeWarning` is a warning, not an error, that Python prints when something is suspicious while the program runs. The best known here is "coroutine ... was never awaited", which shows that you called a coroutine function and forgot `await`.
+
+## Awaitable {#awaitable}
+Functions like gather and wait_for accept awaitables. A normal value such as an integer is not one, and awaiting it raises a TypeError.
 
 ## A worked example {#example}
 Two coroutines that each wait 0.1 seconds, run together.

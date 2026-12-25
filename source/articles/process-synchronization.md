@@ -130,7 +130,7 @@ An important rule: you must create the lock in the parent and pass it to the chi
 | `threading.Barrier` | `multiprocessing.Barrier` | Processes |
 
 ## A common mistake {#mistake}
-Using a `threading.Lock` across processes. With spawn, every child gets its own copy, so nothing is protected. Use the multiprocessing version, created once in the parent.
+Using a `threading.Lock` across processes. With spawn it cannot even be passed to a child (it raises `TypeError`), and a lock created separately in each child protects nothing. Use the multiprocessing version, created once in the parent.
 
 ## Key points {#key-points}
 - The multiprocessing versions have the same names and methods as the threading ones.

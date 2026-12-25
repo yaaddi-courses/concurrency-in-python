@@ -1,6 +1,6 @@
 # Placeholder names in examples
 
-**Covers:** critical_work(), state_changed(), process(), my_func, counter.get_lock(), save_critical_data(), sync_entry(), async_work()
+**Covers:** critical_work(), state_changed(), my_func, counter.get_lock(), save_critical_data(), sync_entry(), async_work()
 
 ## Names the author made up {#overview}
 Some names in the course are not part of Python at all. They are stand-ins that the author picked so an example could be read: a function that does "the important work", a coroutine that does "the asynchronous work". Seeing them in a question does not mean you must remember them. What matters is the role they play in the code around them. One name in this group, `counter.get_lock()`, is real, and it is explained last.
@@ -10,9 +10,6 @@ Some names in the course are not part of Python at all. They are stand-ins that 
 
 ## state_changed() {#state-changed}
 `state_changed()` stands for the code that changes the data a condition protects. A condition is used in a block that holds its lock. The code inside changes the state, and then calls `notify_all()` to wake the waiting threads so that each can check the new state.
-
-## process() {#process}
-`process()` is not a function you call to create a process. A process is an object. You create a `multiprocessing.Process` with a target function and then call its `start()` method. A name like `process()` would suggest an ordinary function call, which only runs code in the current process.
 
 ## my_func {#my-func}
 `my_func` stands for the function that a thread or a process runs. It is given as `target=my_func`, with no brackets. Writing `target=my_func()` would call the function at once and pass its result, which is a common slip.

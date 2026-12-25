@@ -1,6 +1,6 @@
 # Queues between processes
 
-**Covers:** multiprocessing.Queue, FIFO, get(), put(), get_nowait(), empty()
+**Covers:** multiprocessing.Queue, FIFO, get(), put(), get_nowait(), empty(), pickle, pickled, picklable, pickles
 
 ## A safe channel across process boundaries {#overview}
 Processes do not share variables, so a worker cannot append to the parent's list. The simplest way to move data between them is a queue, which works like the one for threads but is built to cross process boundaries. Items are sent through a pipe underneath, and converted to bytes on the way.
@@ -22,6 +22,18 @@ FIFO stands for first in, first out. Items leave the queue in the order they arr
 
 ## empty() {#empty}
 `empty()` returns `True` if the queue has no items right now. The answer may be stale a moment later, since another process can put something in at any time. So it is a hint, not a guarantee, and should not decide what your program does.
+
+## Pickle {#pickle}
+Items put on a multiprocessing queue are pickled by the sender and rebuilt by the receiver. Some objects, such as lambdas and open sockets, cannot be sent this way by the standard tools. Never unpickle data from a source you do not trust, because doing so can run code.
+
+## pickled {#pickled}
+Turned into bytes by pickle so it can be sent to another process.
+
+## picklable {#picklable}
+Able to be turned into bytes by pickle.
+
+## pickles {#pickles}
+Turns objects into bytes with the pickle module.
 
 ## A worked example {#example}
 Workers send results to the parent.

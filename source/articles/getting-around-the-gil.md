@@ -1,6 +1,6 @@
 # Getting around the GIL
 
-**Covers:** C extension, free-threaded Python, NumPy, PEP, communicate()
+**Covers:** C extension, free-threaded Python, NumPy, PEP, communicate(), CPython
 
 ## Real parallelism in Python {#overview}
 The GIL stops threads from running Python code in parallel, but it does not stop you from using several cores. There are three ways around it, and a fourth that is on the way. Choosing among them is a practical decision about your task.
@@ -22,6 +22,9 @@ Free-threaded Python is a build of CPython that can run without the GIL at all, 
 
 ## PEP {#pep}
 A PEP, Python Enhancement Proposal, is a numbered design document for Python. PEP 703 proposed making the GIL optional. PEP 8 is the style guide. Reading the PEP behind a feature shows why it exists and what was rejected.
+
+## CPython {#cpython}
+Python is the language, and CPython is one program that runs it. The GIL belongs to CPython, so statements about it may not hold for other implementations.
 
 ## A worked example {#example}
 Four ways to use four cores for a CPU-bound task, from the simplest.

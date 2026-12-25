@@ -1,6 +1,6 @@
 # Shared memory blocks
 
-**Covers:** shared_memory, SharedMemory, resource tracker, unlink(), close()
+**Covers:** shared_memory, SharedMemory, resource tracker, unlink(), close(), shared memory
 
 ## Sharing large data without copying it {#overview}
 Queues and managers copy data, which is slow for big tables of numbers. A shared memory block gives several processes access to the very same piece of memory, with no copy at all. A video frame, an image or a large table can be passed to a worker in microseconds, whatever its size.
@@ -19,6 +19,8 @@ Queues and managers copy data, which is slow for big tables of numbers. A shared
 
 ## Resource tracker {#resource-tracker}
 The resource tracker is a helper process that Python starts to keep an eye on shared resources such as these blocks. If a program ends without unlinking a block, the tracker deletes it and prints a warning about leaked resources. It is a safety net, and the warning means that some `unlink()` call was missing.
+
+There is a known trap. A program started separately, for example with `subprocess`, gets its own tracker, which can delete the block when that program ends, even while others still use it. Processes started with `multiprocessing` share one tracker. From Python 3.13, pass `track=False` when attaching from a separate program.
 
 ## A worked example {#example}
 A parent creates a block, a child changes it, and the parent reads the change.

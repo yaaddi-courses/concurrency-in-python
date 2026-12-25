@@ -65,6 +65,7 @@ Inter-Process Synchronization,Worker Process Teardown Patterns,What is a 'poison
 Inter-Process Synchronization,Worker Process Teardown Patterns,Graceful shutdown vs `process.terminate()`?,2,graceful shutdown|process.terminate,graceful shutdown|process.terminate,teach,388
 High-Level Task Pools,Executor Pool Selection,What does ThreadPoolExecutor add over raw threads?,2,ThreadPoolExecutor|Future object,ThreadPoolExecutor|Future object,teach,394
 High-Level Task Pools,Executor Pool Selection,What can ProcessPoolExecutor do that ThreadPoolExecutor can',3,ProcessPoolExecutor,ProcessPoolExecutor,teach,400
+High-Level Task Pools,Executor Pool Selection,What does InterpreterPoolExecutor run tasks in?,3,InterpreterPoolExecutor,InterpreterPoolExecutor,teach,2027
 High-Level Task Pools,Task Submission Mechanics (submit vs. map),What does `executor.submit()` do?,3,What does `executor.submit()` do?,,teach,406
 High-Level Task Pools,Task Submission Mechanics (submit vs. map),How does `map()` differ from a `submit()` loop?,3,executor.map,executor.map,teach,412
 High-Level Task Pools,Pool Context Management & Lifecycle,Why use 'with `ThreadPoolExecutor()`'?,3,Why use 'with `ThreadPoolExecutor()`'?,,teach,418
